@@ -1,0 +1,16 @@
+---
+description: Após alterar código ou docs do projeto, fazer commit e push automaticamente
+alwaysApply: true
+---
+
+# Auto commit e push
+
+Sempre que você alterar arquivos deste repositório (firmware, docs, scripts, etc.):
+
+1. Ao concluir a alteração solicitada, **faça commit** das mudanças relevantes.
+2. Em seguida, **faça push** para `origin` na branch atual (`git push -u origin HEAD` se necessário).
+3. Mensagem de commit curta, em inglês, focada no *porquê* (1–2 frases).
+4. Não commitar segredos (`.env`, tokens, credenciais).
+5. Não usar `--force` no push nem `--no-verify`, salvo pedido explícito do usuário.
+6. Se o push falhar por autenticação/permissão, avise o usuário com o erro e o próximo passo.
+7. Esta regra **substitui** a restrição padrão de “só commitar quando pedido” **neste projeto**.
