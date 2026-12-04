@@ -1,20 +1,22 @@
 /*
  * Medição somente com ACS712 (sem ZMPT101B)
- * Não usa offsetI da EmonLib (privado em algumas versões).
  *
  * Ligações:
  *   ACS712 VCC → 5V | GND → GND | OUT → A1
  *   Fase da carga em série nos bornes de potência (IP+/IP-)
  *   LCD I2C: VCC→5V GND→GND SDA→A4 SCL→A5
  *
+ * Bibliotecas:
+ *   hd44780 (Bill Perry) — Gerenciador de Bibliotecas
+ *
  * 1) Ajuste ACS712_MODELO (5, 20 ou 30).
  * 2) Upload com a LÂMPADA DESLIGADA (calibra o zero).
- *
- * Biblioteca: LiquidCrystal_I2C (aviso de AVR pode ser ignorado)
+ * 3) Se LCD sem texto: gire o trimpot azul do módulo I2C.
  */
 
 #include <Wire.h>
-#include <LiquidCrystal_I2C.h>
+#include <hd44780.h>
+#include <hd44780ioClass/hd44780_I2Cexp.h>
 #include <math.h>
 
 // ====== AJUSTE AQUI ======
@@ -27,16 +29,15 @@ const float VCC = 5.0;
 const int PINO_CORRENTE = A1;
 const int pinosRele[] = {4, 5, 6, 7, 8};
 
-float sensibilidade_V_por_A = 0.100; // 20A padrão
-float offsetADC = 512.0;             // zero calibrado no setup
-uint8_t lcdAddr = 0;
+float sensibilidade_V_por_A = 0.100;
+float offsetADC = 512.0;
 bool lcdOk = false;
-LiquidCrystal_I2C lcd(0x27, 16, 2);
+hd44780_I2Cexp lcd;
 
 float sensibilidadeDoModelo(int modelo) {
-  if (modelo == 5) return 0.185;   // V/A
+  if (modelo == 5) return 0.185;
   if (modelo == 30) return 0.066;
-  return 0.100;                    // 20A
+  return 0.100;
 }
 
 float mediaA1(int n) {
@@ -48,7 +49,6 @@ float mediaA1(int n) {
   return (float)soma / n;
 }
 
-// RMS da corrente em ampères (amostras em ~1 ciclo @ 60 Hz)
 float medirIrms(int amostras) {
   double somaQuad = 0;
   for (int i = 0; i < amostras; i++) {
@@ -58,22 +58,6 @@ float medirIrms(int amostras) {
     somaQuad += (double)amp * amp;
   }
   return sqrt(somaQuad / amostras);
-}
-
-uint8_t detectarLCD() {
-  Serial.println(F("Buscando LCD I2C em A4/A5..."));
-  for (uint8_t addr = 1; addr < 127; addr++) {
-    Wire.beginTransmission(addr);
-    if (Wire.endTransmission() == 0) {
-      Serial.print(F("  I2C encontrado: 0x"));
-      if (addr < 16) Serial.print('0');
-      Serial.println(addr, HEX);
-      if (addr == 0x27 || addr == 0x3F || addr == 0x20 || addr == 0x38) {
-        return addr;
-      }
-    }
-  }
-  return 0;
 }
 
 void setup() {
@@ -105,27 +89,24 @@ void setup() {
   }
 
   if (USAR_LCD) {
-    lcdAddr = detectarLCD();
-    if (lcdAddr == 0) {
-      // Tenta endereços comuns mesmo se o scan falhar
-      Serial.println(F("Scan vazio — tentando 0x27 e 0x3F..."));
-      lcdAddr = 0x27;
+    int st = lcd.begin(16, 2);
+    if (st == 0) {
+      lcd.backlight();
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("ACS712 OK");
+      lcd.setCursor(0, 1);
+      lcd.print("Ajuste trimpot");
+      lcdOk = true;
+      delay(1500);
+      lcd.clear();
+      Serial.println(F("LCD hd44780 OK."));
+      Serial.println(F("Sem texto? GIRE o trimpot azul do modulo I2C."));
+    } else {
+      Serial.print(F("LCD falhou status="));
+      Serial.println(st);
+      Serial.println(F("Instale biblioteca hd44780 (Bill Perry)."));
     }
-    lcd = LiquidCrystal_I2C(lcdAddr, 16, 2);
-    lcd.init();
-    lcd.begin(16, 2);
-    lcd.backlight();
-    lcd.clear();
-    lcd.setCursor(0, 0);
-    lcd.print("ACS712 OK");
-    lcd.setCursor(0, 1);
-    lcd.print("I2C 0x");
-    lcd.print(lcdAddr, HEX);
-    lcdOk = true;
-    delay(1500);
-    lcd.clear();
-    Serial.println(F("Se o LCD esta branco/preto: GIRE o trimpot azul do modulo I2C (contraste)."));
-    Serial.println(F("Fios: VCC=5V GND SDA=A4 SCL=A5"));
   }
 
   Serial.println(F("Pronto. Ligue a lampada para ver Irms."));

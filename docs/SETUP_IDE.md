@@ -17,8 +17,9 @@ Em **Sketch → Incluir Biblioteca → Gerenciar Bibliotecas**, busque e instale
 
 | Biblioteca | Autor / origem | Uso |
 |------------|----------------|-----|
-| **EmonLib** | OpenEnergyMonitor | Vrms, Irms, potência e FP |
-| **LiquidCrystal_I2C** | Frank de Brabander (ou compatível) | LCD 16x2 via I2C |
+| **EmonLib** | OpenEnergyMonitor | Vrms, Irms, potência e FP (`ControladorFP` / calibração) |
+| **hd44780** | Bill Perry | LCD 16x2 I2C (`SomenteCorrente` / `TesteLCD`) — preferir esta |
+| **LiquidCrystal_I2C** | Frank de Brabander (ou compatível) | Alternativa antiga; pode deixar tela em branco |
 
 ## 4. Sketches deste projeto
 
