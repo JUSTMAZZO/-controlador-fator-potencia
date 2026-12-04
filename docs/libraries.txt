@@ -1,0 +1,12 @@
+# Bibliotecas Arduino necessárias (para arduino-cli ou referência manual)
+#
+# Instalação via Gerenciador de Bibliotecas da IDE:
+#   - EmonLib
+#   - LiquidCrystal_I2C (Frank de Brabander)
+#
+# Via arduino-cli:
+#   arduino-cli lib install "EmonLib"
+#   arduino-cli lib install "LiquidCrystal I2C"
+
+EmonLib
+LiquidCrystal I2C

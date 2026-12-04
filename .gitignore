@@ -1,0 +1,10 @@
+# Arduino / build
+*.hex
+*.elf
+*.o
+build/
+.vscode/
+.idea/
+*.tmp
+Thumbs.db
+Desktop.ini
