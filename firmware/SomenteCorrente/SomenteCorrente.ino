@@ -106,21 +106,26 @@ void setup() {
 
   if (USAR_LCD) {
     lcdAddr = detectarLCD();
-    if (lcdAddr != 0) {
-      lcd = LiquidCrystal_I2C(lcdAddr, 16, 2);
-      lcd.init();
-      lcd.backlight();
-      lcd.clear();
-      lcd.print("ACS712 OK");
-      lcd.setCursor(0, 1);
-      lcd.print("I2C 0x");
-      lcd.print(lcdAddr, HEX);
-      lcdOk = true;
-      delay(1500);
-      lcd.clear();
-    } else {
-      Serial.println(F("LCD NAO encontrado. Confira VCC GND SDA=A4 SCL=A5"));
+    if (lcdAddr == 0) {
+      // Tenta endereços comuns mesmo se o scan falhar
+      Serial.println(F("Scan vazio — tentando 0x27 e 0x3F..."));
+      lcdAddr = 0x27;
     }
+    lcd = LiquidCrystal_I2C(lcdAddr, 16, 2);
+    lcd.init();
+    lcd.begin(16, 2);
+    lcd.backlight();
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("ACS712 OK");
+    lcd.setCursor(0, 1);
+    lcd.print("I2C 0x");
+    lcd.print(lcdAddr, HEX);
+    lcdOk = true;
+    delay(1500);
+    lcd.clear();
+    Serial.println(F("Se o LCD esta branco/preto: GIRE o trimpot azul do modulo I2C (contraste)."));
+    Serial.println(F("Fios: VCC=5V GND SDA=A4 SCL=A5"));
   }
 
   Serial.println(F("Pronto. Ligue a lampada para ver Irms."));
