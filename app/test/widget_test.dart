@@ -21,6 +21,11 @@ void main() {
   });
 
   testWidgets('navega pelas 3 abas no Modo Simulacao e executa comandos', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final state = ControllerState(simulationMode: true);
     addTearDown(state.dispose);
     await state.refreshNow();
@@ -33,12 +38,6 @@ void main() {
     expect(find.text('Corrente RMS'), findsOneWidget);
     expect(find.text('Potência Ativa (P)'), findsOneWidget);
     expect(find.text('Potência Aparente (S)'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('Histórico do Fator de Potência'),
-      200.0,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('Banco Capacitivo (D4–D8)'), findsOneWidget);
     expect(find.text('Histórico do Fator de Potência'), findsOneWidget);
 
@@ -46,11 +45,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Controle Automático (ANEEL ≥ 0,92 → 0,95)'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('15 μF'),
-      200.0,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.ensureVisible(find.text('15 μF'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('15 μF'));
     await tester.pumpAndSettle();
 
@@ -61,13 +57,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Conexão Wi-Fi (ESP32 Ponte)'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Enviar calibração para EEPROM'),
-      200.0,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('Calibração Remota (EmonLib)'), findsOneWidget);
-
+    await tester.ensureVisible(find.text('Enviar calibração para EEPROM'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar calibração para EEPROM'));
     await tester.pumpAndSettle();
 
