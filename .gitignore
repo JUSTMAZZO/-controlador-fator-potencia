@@ -8,3 +8,11 @@ build/
 *.tmp
 Thumbs.db
 Desktop.ini
+
+# Flutter / Dart / Android
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/android/local.properties
+app/android/.gradle/

@@ -10,11 +10,18 @@
 
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
+#include <SoftwareSerial.h>
+#include <EEPROM.h>
 #include "EmonLib.h"
 
 // LCD 16x2 — troque para 0x3F se 0x27 não funcionar
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 EnergyMonitor emon1;
+
+// Comunicação serial dedicada com o ESP32 (ponte Wi-Fi)
+const int PINO_ESP_RX = 2; // D2 <- TX2 (GPIO17) do ESP32
+const int PINO_ESP_TX = 3; // D3 -> divisor resistivo -> RX2 (GPIO16) do ESP32
+SoftwareSerial espSerial(PINO_ESP_RX, PINO_ESP_TX);
 
 const int PINO_TENSAO = A0;
 const int PINO_CORRENTE = A1;
@@ -35,11 +42,72 @@ const float FP_MAX_CAP = 0.98; // evita sobrecompensação capacitiva
 const float FREQ_REDE = 60.0;
 const unsigned long INTERVALO_CONTROLE = 3000; // ms entre manobras
 
-// true = chaveia capacitores; false = só mede (modo calibração embutido)
-const bool CONTROLE_AUTOMATICO = true;
+// true = chaveia capacitores; false = modo manual (controlável pelo app)
+bool modoAutomatico = true;
 
 int capAtual_uF = 0;
 unsigned long ultimoAjuste = 0;
+
+struct ConfigEEPROM {
+  uint32_t magic;
+  float v_cal;
+  float i_cal;
+  float fase_cal;
+};
+
+const uint32_t EEPROM_MAGIC = 0x46504331; // "FPC1"
+
+struct LeitorSerial {
+  char buf[64];
+  uint8_t idx = 0;
+};
+
+LeitorSerial leitorEsp;
+LeitorSerial leitorUsb;
+
+void carregarCalibracaoEEPROM() {
+  ConfigEEPROM cfg;
+  EEPROM.get(0, cfg);
+  if (cfg.magic == EEPROM_MAGIC && cfg.v_cal > 0.0f && cfg.i_cal > 0.0f &&
+      !isnan(cfg.v_cal) && !isnan(cfg.i_cal) && !isnan(cfg.fase_cal)) {
+    V_CAL = cfg.v_cal;
+    I_CAL = cfg.i_cal;
+    FASE_CAL = cfg.fase_cal;
+  }
+}
+
+void salvarCalibracaoEEPROM() {
+  ConfigEEPROM cfg = {EEPROM_MAGIC, V_CAL, I_CAL, FASE_CAL};
+  EEPROM.put(0, cfg);
+}
+
+void aplicarCalibracao() {
+  emon1.voltage(PINO_TENSAO, V_CAL, FASE_CAL);
+  emon1.current(PINO_CORRENTE, I_CAL);
+}
+
+void enviarTelemetriaESP(float vrms, float irms, float p, float s, float fp) {
+  espSerial.print('$');
+  espSerial.print(vrms, 1);
+  espSerial.print(',');
+  espSerial.print(irms, 3);
+  espSerial.print(',');
+  espSerial.print(p, 1);
+  espSerial.print(',');
+  espSerial.print(s, 1);
+  espSerial.print(',');
+  espSerial.print(fp, 3);
+  espSerial.print(',');
+  espSerial.print(capAtual_uF);
+  espSerial.print(',');
+  espSerial.print(modoAutomatico ? 1 : 0);
+  espSerial.print(',');
+  espSerial.print(V_CAL, 2);
+  espSerial.print(',');
+  espSerial.print(I_CAL, 2);
+  espSerial.print(',');
+  espSerial.println(FASE_CAL, 2);
+}
 
 void acionarBanco(int capDesejado_uF) {
   if (capDesejado_uF < 0) capDesejado_uF = 0;
@@ -77,8 +145,73 @@ void atualizarLCD(float vrms, float irms, float p, float fp) {
   (void)p;
 }
 
+void processarComando(const char* cmd) {
+  if (strcmp(cmd, "MODE:AUTO") == 0) {
+    modoAutomatico = true;
+    ultimoAjuste = millis();
+    Serial.println("Modo: AUTO");
+    return;
+  }
+  if (strcmp(cmd, "MODE:MAN") == 0) {
+    modoAutomatico = false;
+    Serial.println("Modo: MANUAL");
+    return;
+  }
+  if (strncmp(cmd, "CAP:", 4) == 0) {
+    int cap = atoi(cmd + 4);
+    modoAutomatico = false;
+    acionarBanco(cap);
+    Serial.print("Manual C=");
+    Serial.print(capAtual_uF);
+    Serial.println("uF");
+    return;
+  }
+  if (strncmp(cmd, "CAL:", 4) == 0) {
+    char copia[60];
+    strncpy(copia, cmd + 4, sizeof(copia) - 1);
+    copia[sizeof(copia) - 1] = '\0';
+    char* p1 = strtok(copia, ",");
+    char* p2 = strtok(NULL, ",");
+    char* p3 = strtok(NULL, ",");
+    if (p1 && p2 && p3) {
+      float v = atof(p1);
+      float i = atof(p2);
+      float f = atof(p3);
+      if (v > 0.0f && i > 0.0f) {
+        V_CAL = v;
+        I_CAL = i;
+        FASE_CAL = f;
+        aplicarCalibracao();
+        salvarCalibracaoEEPROM();
+        Serial.println("Calibracao atualizada e salva");
+      }
+    }
+  }
+}
+
+void lerComandos(Stream& porta, LeitorSerial& leitor) {
+  while (porta.available() > 0) {
+    char c = (char)porta.read();
+    if (c == '\r') continue;
+    if (c == '\n') {
+      leitor.buf[leitor.idx] = '\0';
+      if (leitor.idx > 0) {
+        processarComando(leitor.buf);
+      }
+      leitor.idx = 0;
+    } else if (leitor.idx < sizeof(leitor.buf) - 1) {
+      leitor.buf[leitor.idx++] = c;
+    } else {
+      leitor.idx = 0;
+    }
+  }
+}
+
 void setup() {
   Serial.begin(9600);
+  espSerial.begin(9600);
+
+  carregarCalibracaoEEPROM();
 
   lcd.init();
   lcd.backlight();
@@ -94,8 +227,7 @@ void setup() {
   }
   capAtual_uF = 0;
 
-  emon1.voltage(PINO_TENSAO, V_CAL, FASE_CAL);
-  emon1.current(PINO_CORRENTE, I_CAL);
+  aplicarCalibracao();
 
   delay(1500);
   lcd.clear();
@@ -103,6 +235,9 @@ void setup() {
 }
 
 void loop() {
+  lerComandos(espSerial, leitorEsp);
+  lerComandos(Serial, leitorUsb);
+
   // ~20 semiciclos a 60 Hz (EmonLib)
   emon1.calcVI(20, 2000);
 
@@ -120,6 +255,7 @@ void loop() {
   if (fp < 0.0) fp = 0.0;
 
   atualizarLCD(vrms, irms, p, fp);
+  enviarTelemetriaESP(vrms, irms, p, s, fp);
 
   Serial.print("V=");
   Serial.print(vrms, 1);
@@ -133,9 +269,10 @@ void loop() {
   Serial.print(fp, 3);
   Serial.print(" C=");
   Serial.print(capAtual_uF);
-  Serial.println("uF");
+  Serial.print("uF M=");
+  Serial.println(modoAutomatico ? "AUTO" : "MAN");
 
-  if (!CONTROLE_AUTOMATICO) {
+  if (!modoAutomatico) {
     delay(200);
     return;
   }
