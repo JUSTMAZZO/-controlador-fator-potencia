@@ -114,7 +114,9 @@ class SimulatedControllerApi implements ControllerApiClient {
       if (fp < kAneelMinPowerFactor) {
         final qNeeded = pLoad * (math.tan(math.acos(fp)) - math.tan(math.acos(kTargetPowerFactor)));
         final cReq = ((qNeeded / (2.0 * math.pi * freq * v * v)) * 1e6).round();
-        _capUf = (_capUf + math.max(1, cReq)).clamp(0, kMaxCapacitanceUf);
+        _capUf = (_capUf + math.max<int>(1, cReq))
+            .clamp(0, kMaxCapacitanceUf)
+            .toInt();
       } else if (fp > 0.98 && _capUf > 0) {
         _capUf = (_capUf - 1).clamp(0, kMaxCapacitanceUf);
       }
