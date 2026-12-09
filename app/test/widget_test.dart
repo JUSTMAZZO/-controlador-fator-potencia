@@ -1,5 +1,6 @@
 import 'package:controlador_fp_app/main.dart';
 import 'package:controlador_fp_app/state/controller_state.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +37,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Histórico do Fator de Potência'),
       200.0,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Banco Capacitivo (D4–D8)'), findsOneWidget);
     expect(find.text('Histórico do Fator de Potência'), findsOneWidget);
@@ -44,7 +46,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Controle Automático (ANEEL ≥ 0,92 → 0,95)'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('15 μF'), 200.0);
+    await tester.scrollUntilVisible(
+      find.text('15 μF'),
+      200.0,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('15 μF'));
     await tester.pumpAndSettle();
 
@@ -58,6 +64,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Enviar calibração para EEPROM'),
       200.0,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Calibração Remota (EmonLib)'), findsOneWidget);
 
